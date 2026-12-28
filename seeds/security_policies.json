@@ -254,5 +254,453 @@
       "Turn on log file validation, and limit who can change the log bucket."
     ],
     "effort": "minutes"
+  },
+  {
+    "id": "aws-sg-database-open",
+    "provider": "aws",
+    "title": "Security group allows database access from any address",
+    "category": "exposure",
+    "resourceType": "AWS::EC2::SecurityGroup",
+    "controls": {
+      "cis-aws-3.0.0": []
+    },
+    "whyItMatters": "Databases are rarely built to face the internet. Some, such as Redis and Memcached, may not ask for a password at all.",
+    "attackScenario": "Scanners list open database ports within hours. Attackers copy the data, then delete it and leave a ransom note.",
+    "impacts": [
+      "data_exposure",
+      "data_loss"
+    ],
+    "exploitability": "easy",
+    "fixSummary": "Remove the open rules and allow only your app servers.",
+    "fixSteps": [
+      "Find out which apps and people connect to the database.",
+      "In the EC2 console, open the security group and choose Edit inbound rules.",
+      "Replace 0.0.0.0/0 and ::/0 with the security group of your app servers.",
+      "For people who need access, use a VPN or Session Manager port forwarding."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-sg-default",
+    "provider": "aws",
+    "title": "Default security group allows traffic",
+    "category": "misconfiguration",
+    "resourceType": "AWS::EC2::SecurityGroup",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "5.4"
+      ]
+    },
+    "whyItMatters": "Anything started without choosing a security group gets the default one. If it allows traffic, resources can reach each other without anyone deciding they should.",
+    "attackScenario": "After breaking into one server, an attacker moves to others that share the default group.",
+    "impacts": [
+      "lateral_movement"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Remove every rule from the default group and use purpose-made groups.",
+    "fixSteps": [
+      "Check what uses the default group, and move it to its own security group first.",
+      "In the EC2 console, open the default group and delete all inbound and outbound rules.",
+      "Repeat for each VPC. Or delete default VPCs in regions you don't use."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-ec2-imdsv2",
+    "provider": "aws",
+    "title": "EC2 instance doesn't require IMDSv2",
+    "category": "misconfiguration",
+    "resourceType": "AWS::EC2::Instance",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "5.6"
+      ]
+    },
+    "whyItMatters": "The metadata service gives an instance its AWS credentials. IMDSv1 answers simple requests, so a flaw in a web app can be enough to steal them.",
+    "attackScenario": "An attacker makes a web app fetch the metadata address, then uses the stolen credentials from outside.",
+    "impacts": [
+      "account_takeover",
+      "data_exposure"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Require IMDSv2 on the instance.",
+    "fixSteps": [
+      "Check the MetadataNoToken metric in CloudWatch. If it stays at zero, nothing uses IMDSv1.",
+      "Update any old AWS SDKs or agents that still use it.",
+      "In the EC2 console, choose Actions, Instance settings, Modify instance metadata options, then set IMDSv2 to Required.",
+      "If containers on the instance need credentials, check that the hop limit is 2."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-ebs-default-encryption",
+    "provider": "aws",
+    "title": "New EBS volumes aren't encrypted by default",
+    "category": "encryption",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "2.2.1"
+      ]
+    },
+    "whyItMatters": "With this setting on, nobody has to remember to encrypt each new volume.",
+    "attackScenario": "A new unencrypted volume is copied to a snapshot, which is then shared by mistake.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on EBS encryption by default in every region you use.",
+    "fixSteps": [
+      "In the EC2 console, open Settings, then Data protection and security.",
+      "Turn on Always encrypt new EBS volumes.",
+      "Repeat in each region listed in the evidence. The setting applies to one region at a time.",
+      "Existing volumes don't change."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-rds-minor-upgrades",
+    "provider": "aws",
+    "title": "RDS automatic minor upgrades are off",
+    "category": "misconfiguration",
+    "resourceType": "AWS::RDS::DBInstance",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "2.3.2"
+      ]
+    },
+    "whyItMatters": "Minor versions include security fixes. Without automatic upgrades, known flaws can stay open for months.",
+    "attackScenario": "An attacker who can reach the database uses a published flaw that a minor version already fixed.",
+    "impacts": [
+      "data_exposure",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on automatic minor version upgrades.",
+    "fixSteps": [
+      "Choose a maintenance window when a short interruption is acceptable.",
+      "In the RDS console, modify the database and turn on Auto minor version upgrade."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-rds-backups",
+    "provider": "aws",
+    "title": "RDS automated backups are off",
+    "category": "misconfiguration",
+    "resourceType": "AWS::RDS::DBInstance",
+    "controls": {
+      "cis-aws-3.0.0": []
+    },
+    "whyItMatters": "Automated backups let you restore a database to any point in the last few days. Without them, a mistake or attack can lose data for good.",
+    "attackScenario": "Someone with stolen credentials deletes tables, and there is nothing recent to restore.",
+    "impacts": [
+      "data_loss"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Turn on automated backups and keep them for at least 7 days.",
+    "fixSteps": [
+      "Plan a time for this: turning backups on restarts the database.",
+      "In the RDS console, modify the database and set the backup retention period to 7 days or more.",
+      "Test restoring a backup."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-rds-deletion-protection",
+    "provider": "aws",
+    "title": "RDS deletion protection is off",
+    "category": "misconfiguration",
+    "resourceType": "AWS::RDS::DBInstance",
+    "controls": {
+      "cis-aws-3.0.0": []
+    },
+    "whyItMatters": "Deletion protection adds a step before a database can be deleted, which stops many accidents.",
+    "attackScenario": "A script or infrastructure change aimed at a test database deletes the production one.",
+    "impacts": [
+      "data_loss",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on deletion protection.",
+    "fixSteps": [
+      "In the RDS console, modify the database and turn on Deletion protection.",
+      "If you manage it with infrastructure as code, change it there too."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-root-mfa",
+    "provider": "aws",
+    "title": "Root user has no MFA",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.5"
+      ]
+    },
+    "whyItMatters": "The root user has full control of the account, including billing and closing it. It should be the hardest user to sign in as.",
+    "attackScenario": "An attacker who gets into the root user's mailbox resets its password and takes over the account.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Add an MFA device to the root user, and don't use root for daily work.",
+    "fixSteps": [
+      "Sign in as the root user and open Security credentials.",
+      "Choose Assign MFA device. A hardware security key gives the best protection.",
+      "Add a second device, kept somewhere safe, in case the first is lost."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-root-access-key",
+    "provider": "aws",
+    "title": "Root user has an access key",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.4"
+      ]
+    },
+    "whyItMatters": "A root access key gives full control of the account from anywhere, without MFA. Nothing needs one.",
+    "attackScenario": "The key is found in old code or a laptop backup and used to take over the account.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Delete the root access key.",
+    "fixSteps": [
+      "Sign in as the root user and open Security credentials.",
+      "Check when the key was last used. If something uses it, move that to an IAM role first.",
+      "Deactivate the key, check that nothing breaks, then delete it."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-iam-password-length",
+    "provider": "aws",
+    "title": "IAM password policy allows short passwords",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.8"
+      ]
+    },
+    "whyItMatters": "Longer passwords are much harder to guess or crack.",
+    "attackScenario": "Attackers try common short passwords against many users.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Require at least 14 characters.",
+    "fixSteps": [
+      "In the IAM console, open Account settings and edit the password policy.",
+      "Set the minimum length to 14 or more.",
+      "The new length applies the next time each user changes their password."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-password-reuse",
+    "provider": "aws",
+    "title": "IAM password policy allows reuse",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.9"
+      ]
+    },
+    "whyItMatters": "If old passwords can be used again, one that leaked in the past can become valid again.",
+    "attackScenario": "A user changes back to an old password that is in a leaked list.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Remember the last 24 passwords.",
+    "fixSteps": [
+      "In the IAM console, open Account settings and edit the password policy.",
+      "Turn on Prevent password reuse and set it to 24."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-unused-credentials",
+    "provider": "aws",
+    "title": "IAM user has unused credentials",
+    "category": "identity",
+    "resourceType": "AWS::IAM::User",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.12"
+      ]
+    },
+    "whyItMatters": "Nobody notices when a forgotten password or key is stolen. Removing it costs nothing.",
+    "attackScenario": "A former contractor's key still works a year later and is found in a public repository.",
+    "impacts": [
+      "account_takeover",
+      "data_exposure"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Turn off credentials that haven't been used for 45 days.",
+    "fixSteps": [
+      "Ask the owner whether the credential is still needed.",
+      "Deactivate the access key, or turn off console access.",
+      "If nothing breaks after a few weeks, delete it."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-key-rotation",
+    "provider": "aws",
+    "title": "IAM access key is over 90 days old",
+    "category": "identity",
+    "resourceType": "AWS::IAM::User",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.14"
+      ]
+    },
+    "whyItMatters": "The longer a key exists, the more places it has been copied to. Replacing it makes old copies useless.",
+    "attackScenario": "A key copied into a build log months ago still works.",
+    "impacts": [
+      "account_takeover",
+      "data_exposure"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Replace the key, or better, use a role with temporary credentials.",
+    "fixSteps": [
+      "If the key is used on AWS, replace it with an IAM role. Then no key is needed.",
+      "Otherwise, create a second key and update everything that uses the old one.",
+      "Check that the old key is no longer used, deactivate it, then delete it."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-iam-one-active-key",
+    "provider": "aws",
+    "title": "IAM user has two active access keys",
+    "category": "identity",
+    "resourceType": "AWS::IAM::User",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.13"
+      ]
+    },
+    "whyItMatters": "A second key is only needed while replacing the first. Otherwise it's one more secret that can leak.",
+    "attackScenario": "The key nobody remembers leaks, and nobody thinks to turn it off.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn off the key that isn't needed.",
+    "fixSteps": [
+      "Check when each key was last used.",
+      "Deactivate the one that isn't needed, check that nothing breaks, then delete it."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-direct-policies",
+    "provider": "aws",
+    "title": "IAM user has policies attached directly",
+    "category": "identity",
+    "resourceType": "AWS::IAM::User",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.15"
+      ]
+    },
+    "whyItMatters": "Permissions given to one person at a time are hard to review, and are often left behind when they change jobs.",
+    "attackScenario": "Someone who changed teams keeps access that nobody remembers giving them.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Give permissions through groups.",
+    "fixSteps": [
+      "Create a group for the user's job, or use an existing one, and attach the policies to it.",
+      "Add the user to the group and check that they can still work.",
+      "Detach the user's own policies and delete inline ones."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-cloudtrail-validation",
+    "provider": "aws",
+    "title": "CloudTrail log file validation is off",
+    "category": "logging",
+    "resourceType": "AWS::CloudTrail::Trail",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.2"
+      ]
+    },
+    "whyItMatters": "Validation lets you prove that logs weren't changed or deleted after they were written.",
+    "attackScenario": "An attacker removes their own activity from the log files, and nobody can tell.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on log file validation.",
+    "fixSteps": [
+      "In the CloudTrail console, open the trail and edit its general details.",
+      "Turn on Log file validation."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-cloudtrail-kms",
+    "provider": "aws",
+    "title": "CloudTrail logs aren't encrypted with a KMS key",
+    "category": "encryption",
+    "resourceType": "AWS::CloudTrail::Trail",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.5"
+      ]
+    },
+    "whyItMatters": "With your own key, reading the logs needs permission for both the bucket and the key.",
+    "attackScenario": "Someone with broad S3 access reads the logs to learn how your account is set up.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Encrypt the trail with a customer-managed KMS key.",
+    "fixSteps": [
+      "Create a KMS key in the bucket's region, with a policy that lets CloudTrail use it.",
+      "Give the people and tools that read the logs permission to decrypt with it.",
+      "In the CloudTrail console, edit the trail and turn on SSE-KMS encryption with that key."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-cloudtrail-bucket-logging",
+    "provider": "aws",
+    "title": "CloudTrail log bucket has no access logging",
+    "category": "logging",
+    "resourceType": "AWS::CloudTrail::Trail",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.4"
+      ]
+    },
+    "whyItMatters": "Access logs show who read or deleted your audit logs.",
+    "attackScenario": "An attacker deletes audit logs from the bucket, and there's no record of who did it.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on server access logging for the bucket.",
+    "fixSteps": [
+      "Choose or create a different bucket in the same region for the access logs.",
+      "In the S3 console, open the trail's bucket and choose Properties.",
+      "Turn on Server access logging and choose the other bucket."
+    ],
+    "effort": "minutes"
   }
 ]

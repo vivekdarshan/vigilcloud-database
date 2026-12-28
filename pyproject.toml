@@ -1,0 +1,18 @@
+[project]
+name = "vigilcloud-database"
+version = "0.1.0"
+description = "Schema, roles, migrations and seed data for VigilCloud"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0.36",
+]
+
+[dependency-groups]
+# PostgreSQL and pgvector binaries for local development. Production uses a
+# managed PostgreSQL, so deployments install with --no-dev.
+dev = ["pixeltable-pgserver>=0.7"]
+
+[tool.uv]
+package = false

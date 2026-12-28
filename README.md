@@ -2,6 +2,8 @@
 
 The `cspm_db` PostgreSQL database: schema, migrations and seed data.
 
+Part of VigilCloud: [Getting started](https://github.com/vivekdarshan/vigilcloud-api/blob/main/docs/getting-started.md) · [Architecture](https://github.com/vivekdarshan/vigilcloud-api/blob/main/docs/architecture.md) · [Deployment](https://github.com/vivekdarshan/vigilcloud-api/blob/main/docs/deployment.md) · [Roadmap](https://github.com/vivekdarshan/vigilcloud-api/blob/main/docs/roadmap.md)
+
 ```
 bootstrap/    roles and database, run once by an administrator
 migrations/   Alembic versions, each running the SQL file of the same name in sql/

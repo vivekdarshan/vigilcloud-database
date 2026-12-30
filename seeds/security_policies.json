@@ -702,5 +702,361 @@
       "Turn on Server access logging and choose the other bucket."
     ],
     "effort": "minutes"
+  },
+  {
+    "id": "aws-s3-https-only",
+    "provider": "aws",
+    "title": "S3 bucket accepts unencrypted requests",
+    "category": "encryption",
+    "resourceType": "AWS::S3::Bucket",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "2.1.1"
+      ]
+    },
+    "whyItMatters": "Requests sent over plain HTTP can be read or changed on the way. A bucket policy is the only way to refuse them.",
+    "attackScenario": "Someone on the same network as an old script reads the files it downloads over HTTP.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Add a bucket policy statement that denies requests without HTTPS.",
+    "fixSteps": [
+      "Check that nothing still uses http:// addresses for the bucket. AWS SDKs and tools use HTTPS by default.",
+      "In the S3 console, open the bucket, choose Permissions and edit the bucket policy.",
+      "Add a statement with \"Effect\": \"Deny\", \"Principal\": \"*\" and \"Action\": \"s3:*\", for the bucket and its objects, with the condition \"Bool\": {\"aws:SecureTransport\": \"false\"}."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-nacl-admin-open",
+    "provider": "aws",
+    "title": "Network ACL allows SSH or RDP from any address",
+    "category": "exposure",
+    "resourceType": "AWS::EC2::NetworkAcl",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "5.1"
+      ]
+    },
+    "whyItMatters": "Network ACLs are a second layer behind security groups. If they let everyone in, one wrong security group rule is enough to expose a server.",
+    "attackScenario": "Someone opens a security group for a quick test, and nothing else stops the internet from reaching the server.",
+    "impacts": [
+      "lateral_movement",
+      "account_takeover"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Deny ports 22 and 3389 from the internet in the network ACL.",
+    "fixSteps": [
+      "Network ACLs don't remember connections, so plan the rules for replies as well. A mistake here can cut off a whole subnet.",
+      "In the VPC console, open the network ACL and edit its inbound rules.",
+      "Add rules that deny TCP port 22, and TCP and UDP port 3389, from 0.0.0.0/0 and ::/0. Give them lower numbers than the rules that allow traffic.",
+      "If you connect from known addresses, allow those first with even lower numbers."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-vpc-flow-logs",
+    "provider": "aws",
+    "title": "VPC has no flow logs",
+    "category": "logging",
+    "resourceType": "AWS::EC2::VPC",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.7"
+      ]
+    },
+    "whyItMatters": "Flow logs show which addresses connected to what. Without them, it's hard to tell how far an attacker got.",
+    "attackScenario": "A stolen server sends data out for weeks, and there's no record of where it went.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on flow logs for the VPC.",
+    "fixSteps": [
+      "If the VPC isn't used, such as the default VPC in a region you don't use, consider deleting it instead.",
+      "In the VPC console, open the VPC and choose Flow logs, then Create flow log.",
+      "Record at least rejected traffic. Recording everything is more useful in an investigation, and costs more.",
+      "Send the logs to S3 or CloudWatch Logs, and decide how long to keep them."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-kms-rotation",
+    "provider": "aws",
+    "title": "KMS key isn't rotated automatically",
+    "category": "encryption",
+    "resourceType": "AWS::KMS::Key",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.6"
+      ]
+    },
+    "whyItMatters": "Rotation limits how much data is protected by the same key material. AWS does it without changing the key's ID or breaking anything.",
+    "attackScenario": "Key material that is somehow exposed keeps unlocking everything written since the key was made.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on automatic key rotation.",
+    "fixSteps": [
+      "In the KMS console, open the key and choose the Key rotation tab.",
+      "Turn on automatic rotation. AWS keeps the old key material, so existing data can still be read."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-efs-encryption",
+    "provider": "aws",
+    "title": "EFS file system is not encrypted",
+    "category": "encryption",
+    "resourceType": "AWS::EFS::FileSystem",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "2.4.1"
+      ]
+    },
+    "whyItMatters": "Files on an unencrypted file system, and its backups, are stored in a readable form.",
+    "attackScenario": "Someone who gets a copy of the storage or a backup can read it without a key.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Move the files to a new encrypted file system. Encryption can't be turned on for an existing one.",
+    "fixSteps": [
+      "Create a new file system with encryption turned on, in the same VPC.",
+      "Copy the files with AWS DataSync, then plan a short stop to copy the last changes.",
+      "Mount the new file system in your apps and test them.",
+      "Delete the old file system when you no longer need it."
+    ],
+    "effort": "days"
+  },
+  {
+    "id": "aws-iam-admin-policy",
+    "provider": "aws",
+    "title": "IAM policy gives full administrator access",
+    "category": "identity",
+    "resourceType": "AWS::IAM::ManagedPolicy",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.16"
+      ]
+    },
+    "whyItMatters": "Whoever has this policy can do anything in the account, including deleting it all. Most people and apps need far less.",
+    "attackScenario": "One leaked key that belongs to an app with this policy is enough to take over the account.",
+    "impacts": [
+      "account_takeover",
+      "data_loss"
+    ],
+    "exploitability": "moderate",
+    "fixSummary": "Replace the policy with one that allows only what is needed.",
+    "fixSteps": [
+      "Open the policy in the IAM console and see which users, groups and roles it is attached to.",
+      "Use the Last Accessed tab to see which services they really use.",
+      "Attach a narrower policy, check that everything works, then detach this one.",
+      "If a few administrators do need full access, give it to a role that requires MFA. Then mark this finding as an accepted risk."
+    ],
+    "effort": "days"
+  },
+  {
+    "id": "aws-iam-root-hardware-mfa",
+    "provider": "aws",
+    "title": "Root user doesn't use hardware MFA",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.6"
+      ]
+    },
+    "whyItMatters": "An authenticator app's codes can be typed into a fake sign-in page. A security key can't be tricked that way.",
+    "attackScenario": "A convincing fake AWS page asks for the root password and code, and uses them within seconds.",
+    "impacts": [
+      "account_takeover"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Use a hardware security key for the root user, and remove the authenticator app.",
+    "fixSteps": [
+      "Buy two hardware security keys, so that one can be kept as a spare.",
+      "Sign in as the root user, open Security credentials and add both keys as MFA devices.",
+      "Check that you can sign in with each key, then remove the authenticator app.",
+      "Store the keys in separate, safe places."
+    ],
+    "effort": "days"
+  },
+  {
+    "id": "aws-iam-support-role",
+    "provider": "aws",
+    "title": "No role can contact AWS Support",
+    "category": "identity",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.17"
+      ]
+    },
+    "whyItMatters": "In an incident you may need help from AWS quickly. A role made for this means nobody has to use the root user or an administrator to get it.",
+    "attackScenario": "During an attack, the only person who can open a support case is on holiday.",
+    "impacts": [
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Create a role with the AWSSupportAccess policy.",
+    "fixSteps": [
+      "In the IAM console, create a role that the people who handle incidents can use.",
+      "Attach the AWS managed policy AWSSupportAccess to it.",
+      "Write down how to use the role in your incident plan."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-expired-certificates",
+    "provider": "aws",
+    "title": "IAM stores expired certificates",
+    "category": "misconfiguration",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.19"
+      ]
+    },
+    "whyItMatters": "An expired certificate can be chosen by mistake for a load balancer or website, which then shows visitors a security warning.",
+    "attackScenario": "A certificate is replaced in a hurry with one that already expired, and customers can't reach the site.",
+    "impacts": [
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Delete expired certificates.",
+    "fixSteps": [
+      "Check that no load balancer or CloudFront distribution still uses the certificate.",
+      "Delete it with the AWS CLI: aws iam delete-server-certificate. The console doesn't show these certificates.",
+      "Use AWS Certificate Manager for new ones, because it can renew them for you."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-iam-access-analyzer",
+    "provider": "aws",
+    "title": "IAM Access Analyzer isn't on everywhere",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "1.20"
+      ]
+    },
+    "whyItMatters": "Access Analyzer tells you when something, such as a bucket, role or key, can be used from outside your account. This kind of check is free.",
+    "attackScenario": "A role that trusts the wrong account stays unnoticed for months.",
+    "impacts": [
+      "data_exposure"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Create an analyzer for external access in every region you use.",
+    "fixSteps": [
+      "In the IAM console, open Access Analyzer and create an analyzer for external access.",
+      "Repeat in each region listed in the evidence.",
+      "If your organisation already has an analyzer in another account, mark this finding as intentional."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-config-recording",
+    "provider": "aws",
+    "title": "AWS Config doesn't record everything",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.3"
+      ]
+    },
+    "whyItMatters": "AWS Config keeps a history of how each resource was set up, so you can see what changed and when.",
+    "attackScenario": "A security group was open for a week, but nobody can tell when or what else changed.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on AWS Config for all resource types in every region you use.",
+    "fixSteps": [
+      "Check the price first. AWS Config charges for each change that it records.",
+      "In the AWS Config console, set up recording for all resource types.",
+      "Repeat in each region listed in the evidence. Record global resources, such as IAM users, in one region only."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-security-hub",
+    "provider": "aws",
+    "title": "Security Hub isn't on everywhere",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.16"
+      ]
+    },
+    "whyItMatters": "Security Hub gathers alerts from AWS security services, such as GuardDuty, in one place.",
+    "attackScenario": "An AWS service notices an attack, but nobody looks at that service's own page.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Turn on Security Hub in every region you use.",
+    "fixSteps": [
+      "Check the price first. Security Hub charges for its checks after a free trial.",
+      "In the Security Hub console, turn it on in each region listed in the evidence.",
+      "Choose one region to gather all the results in."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-cloudtrail-s3-writes",
+    "provider": "aws",
+    "title": "Changes to S3 objects aren't recorded",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.8"
+      ]
+    },
+    "whyItMatters": "By default, CloudTrail doesn't record who added, changed or deleted files in S3.",
+    "attackScenario": "Files are deleted from a bucket, and there's no record of who did it.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Record S3 object writes in a trail that covers every region.",
+    "fixSteps": [
+      "Check the price first. CloudTrail charges for each of these events, and busy buckets have many.",
+      "In the CloudTrail console, open a trail that covers every region and edit its data events.",
+      "Add S3, and record write events for all current and future buckets."
+    ],
+    "effort": "minutes"
+  },
+  {
+    "id": "aws-cloudtrail-s3-reads",
+    "provider": "aws",
+    "title": "Reads of S3 objects aren't recorded",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "3.9"
+      ]
+    },
+    "whyItMatters": "By default, CloudTrail doesn't record who read files in S3. After a leak, you couldn't tell what was taken.",
+    "attackScenario": "A stolen key downloads customer files, and nobody can say which ones.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Record S3 object reads in a trail that covers every region.",
+    "fixSteps": [
+      "Check the price first. Reads are often the most common event, so this can cost more than recording writes.",
+      "In the CloudTrail console, open a trail that covers every region and edit its data events.",
+      "Add S3, and record read events for all current and future buckets."
+    ],
+    "effort": "minutes"
   }
 ]

@@ -1,0 +1,40 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: vigilcloud-database
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: vigilcloud-database
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          cache-dependency-glob: vigilcloud-database/uv.lock
+      - run: uv sync --locked
+      - name: Build the database from nothing
+        run: |
+          mkdir ../vigilcloud-api # setup writes the API's settings there
+          uv run python scripts/local_db.py setup
+      - name: Migrate and seed again, which must change nothing
+        run: uv run python scripts/local_db.py migrate
+      - name: Back up and restore
+        run: |
+          uv run python scripts/local_db.py backup
+          uv run python scripts/local_db.py restore .local/backups/*.dump restored

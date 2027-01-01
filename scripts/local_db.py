@@ -76,11 +76,12 @@ def start() -> None:
     if not DATA.exists():
         raise SystemExit("There is no local database yet. Run: local_db.py setup")
     if not is_running():
+        # No socket file: Linux packages put it in a folder that only root can write to
         # Without its own handles, the server would hold this console open
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         subprocess.Popen(
             [binary("pg_ctl"), "start", "-D", str(DATA), "-l", str(LOG),
-             "-o", f"-p {PORT} -c listen_addresses={HOST}"],
+             "-o", f"-p {PORT} -c listen_addresses={HOST} -c unix_socket_directories="],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=flags,
         )  # fmt: skip

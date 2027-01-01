@@ -27,6 +27,14 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: vigilcloud-database/uv.lock
+      # The pgvector from the Python package needs a processor with AVX-512, which
+      # some of GitHub's machines don't have
+      - name: Install PostgreSQL with pgvector
+        working-directory: .
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-17 postgresql-17-pgvector
+          echo "PG_BIN=/usr/lib/postgresql/17/bin" >> "$GITHUB_ENV"
       - run: uv sync --locked
       - name: Build the database from nothing
         run: |
@@ -38,3 +46,6 @@ jobs:
         run: |
           uv run python scripts/local_db.py backup
           uv run python scripts/local_db.py restore .local/backups/*.dump restored
+      - name: Show the PostgreSQL log
+        if: failure()
+        run: tail -n 50 .local/postgres.log

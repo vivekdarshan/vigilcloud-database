@@ -1058,5 +1058,422 @@
       "Add S3, and record read events for all current and future buckets."
     ],
     "effort": "minutes"
+  },
+  {
+    "id": "aws-alarm-unauthorized-calls",
+    "provider": "aws",
+    "title": "No alarm for refused API calls",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.1"
+      ]
+    },
+    "whyItMatters": "Many refused calls in a short time often mean that someone is testing what a stolen key can do.",
+    "attackScenario": "An attacker tries hundreds of actions with a leaked key until one works.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for refused API calls.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.errorCode = \"*UnauthorizedOperation\") || ($.errorCode = \"AccessDenied*\") }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-sign-in-without-mfa",
+    "provider": "aws",
+    "title": "No alarm for console sign-ins without MFA",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.2"
+      ]
+    },
+    "whyItMatters": "A sign-in with only a password may be someone else using it.",
+    "attackScenario": "An attacker signs in with a phished password, and no one notices.",
+    "impacts": [
+      "account_takeover",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for console sign-ins without MFA.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = \"ConsoleLogin\") && ($.additionalEventData.MFAUsed != \"Yes\") && ($.userIdentity.type = \"IAMUser\") && ($.responseElements.ConsoleLogin = \"Success\") }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-root-use",
+    "provider": "aws",
+    "title": "No alarm for use of the root user",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.3"
+      ]
+    },
+    "whyItMatters": "The root user can do anything and is rarely needed, so each use should be expected.",
+    "attackScenario": "An attacker signs in as root at night and locks everyone else out.",
+    "impacts": [
+      "account_takeover",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for use of the root user.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { $.userIdentity.type = \"Root\" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != \"AwsServiceEvent\" }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-iam-changes",
+    "provider": "aws",
+    "title": "No alarm for IAM policy changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.4"
+      ]
+    },
+    "whyItMatters": "IAM policies decide who can do what. An unexpected change can give someone far too much access.",
+    "attackScenario": "Someone with a stolen key attaches an administrator policy to their own user.",
+    "impacts": [
+      "account_takeover",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for IAM policy changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = DeleteGroupPolicy) || ($.eventName = DeleteRolePolicy) || ($.eventName = DeleteUserPolicy) || ($.eventName = PutGroupPolicy) || ($.eventName = PutRolePolicy) || ($.eventName = PutUserPolicy) || ($.eventName = CreatePolicy) || ($.eventName = DeletePolicy) || ($.eventName = CreatePolicyVersion) || ($.eventName = DeletePolicyVersion) || ($.eventName = AttachRolePolicy) || ($.eventName = DetachRolePolicy) || ($.eventName = AttachUserPolicy) || ($.eventName = DetachUserPolicy) || ($.eventName = AttachGroupPolicy) || ($.eventName = DetachGroupPolicy) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-cloudtrail-changes",
+    "provider": "aws",
+    "title": "No alarm for changes to CloudTrail",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.5"
+      ]
+    },
+    "whyItMatters": "Turning off logging is often the first thing an attacker does, and a strong sign of an attack.",
+    "attackScenario": "An attacker stops the trail, then works without leaving a record.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for changes to CloudTrail.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = CreateTrail) || ($.eventName = UpdateTrail) || ($.eventName = DeleteTrail) || ($.eventName = StartLogging) || ($.eventName = StopLogging) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-sign-in-failures",
+    "provider": "aws",
+    "title": "No alarm for failed console sign-ins",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.6"
+      ]
+    },
+    "whyItMatters": "Many failures in a short time can mean that someone is guessing passwords.",
+    "attackScenario": "An attacker tries common passwords against every user they know of.",
+    "impacts": [
+      "account_takeover",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for failed console sign-ins.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = ConsoleLogin) && ($.errorMessage = \"Failed authentication\") }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-kms-key-deletion",
+    "provider": "aws",
+    "title": "No alarm for KMS keys being turned off or deleted",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.7"
+      ]
+    },
+    "whyItMatters": "Without its key, encrypted data can't be read. Deletion can only be cancelled during the waiting period.",
+    "attackScenario": "Someone schedules the deletion of a key, and the data is lost before anyone notices.",
+    "impacts": [
+      "data_loss",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for KMS keys being turned off or deleted.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventSource = kms.amazonaws.com) && (($.eventName = DisableKey) || ($.eventName = ScheduleKeyDeletion)) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-bucket-policy-changes",
+    "provider": "aws",
+    "title": "No alarm for changes to S3 bucket policies",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.8"
+      ]
+    },
+    "whyItMatters": "One change to a bucket's policy can make its files public or copy them to another account.",
+    "attackScenario": "An attacker sets up replication that quietly copies every new file to their own bucket.",
+    "impacts": [
+      "data_exposure",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for changes to S3 bucket policies.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventSource = s3.amazonaws.com) && (($.eventName = PutBucketAcl) || ($.eventName = PutBucketPolicy) || ($.eventName = PutBucketCors) || ($.eventName = PutBucketLifecycle) || ($.eventName = PutBucketReplication) || ($.eventName = DeleteBucketPolicy) || ($.eventName = DeleteBucketCors) || ($.eventName = DeleteBucketLifecycle) || ($.eventName = DeleteBucketReplication)) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-config-changes",
+    "provider": "aws",
+    "title": "No alarm for changes to AWS Config",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.9"
+      ]
+    },
+    "whyItMatters": "If AWS Config stops recording, there is no history of what changed after that.",
+    "attackScenario": "An attacker stops the recorder before changing other settings.",
+    "impacts": [
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for changes to AWS Config.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventSource = config.amazonaws.com) && (($.eventName = StopConfigurationRecorder) || ($.eventName = DeleteDeliveryChannel) || ($.eventName = PutDeliveryChannel) || ($.eventName = PutConfigurationRecorder)) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-security-group-changes",
+    "provider": "aws",
+    "title": "No alarm for security group changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.10"
+      ]
+    },
+    "whyItMatters": "Security groups decide what can be reached from the internet.",
+    "attackScenario": "A port is opened for a quick test and never closed again.",
+    "impacts": [
+      "lateral_movement",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for security group changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = AuthorizeSecurityGroupIngress) || ($.eventName = AuthorizeSecurityGroupEgress) || ($.eventName = RevokeSecurityGroupIngress) || ($.eventName = RevokeSecurityGroupEgress) || ($.eventName = CreateSecurityGroup) || ($.eventName = DeleteSecurityGroup) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-network-acl-changes",
+    "provider": "aws",
+    "title": "No alarm for network ACL changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.11"
+      ]
+    },
+    "whyItMatters": "Network ACLs protect whole subnets, so one change can expose or cut off many servers.",
+    "attackScenario": "A rule that blocked outside access is removed by mistake.",
+    "impacts": [
+      "lateral_movement",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for network ACL changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = CreateNetworkAcl) || ($.eventName = CreateNetworkAclEntry) || ($.eventName = DeleteNetworkAcl) || ($.eventName = DeleteNetworkAclEntry) || ($.eventName = ReplaceNetworkAclEntry) || ($.eventName = ReplaceNetworkAclAssociation) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-gateway-changes",
+    "provider": "aws",
+    "title": "No alarm for network gateway changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.12"
+      ]
+    },
+    "whyItMatters": "Gateways connect your networks to the internet and to other sites.",
+    "attackScenario": "An internet gateway is attached to a network that was meant to stay private.",
+    "impacts": [
+      "lateral_movement",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for network gateway changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = CreateCustomerGateway) || ($.eventName = DeleteCustomerGateway) || ($.eventName = AttachInternetGateway) || ($.eventName = CreateInternetGateway) || ($.eventName = DeleteInternetGateway) || ($.eventName = DetachInternetGateway) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-route-changes",
+    "provider": "aws",
+    "title": "No alarm for route table changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.13"
+      ]
+    },
+    "whyItMatters": "Routes decide where traffic goes, and can send it somewhere it shouldn't.",
+    "attackScenario": "An attacker sends traffic through a server they control and reads it.",
+    "impacts": [
+      "data_exposure",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for route table changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventSource = ec2.amazonaws.com) && (($.eventName = CreateRoute) || ($.eventName = CreateRouteTable) || ($.eventName = ReplaceRoute) || ($.eventName = ReplaceRouteTableAssociation) || ($.eventName = DeleteRouteTable) || ($.eventName = DeleteRoute) || ($.eventName = DisassociateRouteTable)) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-vpc-changes",
+    "provider": "aws",
+    "title": "No alarm for VPC changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.14"
+      ]
+    },
+    "whyItMatters": "A peering connection can join your private network to someone else's.",
+    "attackScenario": "A new peering connection gives another account a way into your servers.",
+    "impacts": [
+      "lateral_movement",
+      "service_disruption"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for VPC changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventName = CreateVpc) || ($.eventName = DeleteVpc) || ($.eventName = ModifyVpcAttribute) || ($.eventName = AcceptVpcPeeringConnection) || ($.eventName = CreateVpcPeeringConnection) || ($.eventName = DeleteVpcPeeringConnection) || ($.eventName = RejectVpcPeeringConnection) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
+  },
+  {
+    "id": "aws-alarm-organization-changes",
+    "provider": "aws",
+    "title": "No alarm for AWS Organizations changes",
+    "category": "logging",
+    "resourceType": "AWS::Account",
+    "controls": {
+      "cis-aws-3.0.0": [
+        "4.15"
+      ]
+    },
+    "whyItMatters": "Organisation policies limit what every account can do. Removing one affects them all at once.",
+    "attackScenario": "An attacker takes an account out of the organisation to escape its limits.",
+    "impacts": [
+      "account_takeover",
+      "audit_gap"
+    ],
+    "exploitability": "hard",
+    "fixSummary": "Set up an alarm for AWS Organizations changes.",
+    "fixSteps": [
+      "If another tool already watches CloudTrail for this, such as a SIEM, mark this finding as intentional.",
+      "In the CloudTrail console, check that a trail covering every region sends its events to CloudWatch Logs. Both services charge for the amount of data.",
+      "In the CloudWatch console, open the trail's log group and create a metric filter with this pattern: { ($.eventSource = organizations.amazonaws.com) && (($.eventName = AcceptHandshake) || ($.eventName = AttachPolicy) || ($.eventName = CreateAccount) || ($.eventName = CreateOrganizationalUnit) || ($.eventName = CreatePolicy) || ($.eventName = DeclineHandshake) || ($.eventName = DeleteOrganization) || ($.eventName = DeleteOrganizationalUnit) || ($.eventName = DeletePolicy) || ($.eventName = DetachPolicy) || ($.eventName = DisablePolicyType) || ($.eventName = EnablePolicyType) || ($.eventName = InviteAccountToOrganization) || ($.eventName = LeaveOrganization) || ($.eventName = MoveAccount) || ($.eventName = RemoveAccountFromOrganization) || ($.eventName = UpdatePolicy) || ($.eventName = UpdateOrganizationalUnit)) }",
+      "Create an alarm on the filter's metric, for a sum of 1 or more in 5 minutes. Raise the number if it goes off too often.",
+      "Send the alarm to an SNS topic, add an email address or chat tool to it, and confirm the subscription."
+    ],
+    "effort": "hours"
   }
 ]

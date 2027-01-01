@@ -37,6 +37,8 @@ uv run python scripts/local_db.py restore <file> <new database>
 
 Local PostgreSQL listens on 127.0.0.1:5434. It is version 16 with pgvector, from a
 Python package; production should use 17 or later. Set `PG_BIN` to use your own.
+On Linux, the package needs a processor with AVX-512. If PostgreSQL crashes during
+setup, use your own.
 
 ## Adding a migration
 

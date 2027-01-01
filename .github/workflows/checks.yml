@@ -27,7 +27,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: vigilcloud-database/uv.lock
-      # The PostgreSQL from the Python package crashes on some of GitHub's machines
+      # The pgvector from the Python package needs a processor with AVX-512, which
+      # some of GitHub's machines don't have
       - name: Install PostgreSQL with pgvector
         working-directory: .
         run: |
@@ -48,34 +49,3 @@ jobs:
       - name: Show the PostgreSQL log
         if: failure()
         run: tail -n 50 .local/postgres.log
-
-  # Temporary: find out why the bundled PostgreSQL crashes
-  compare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    defaults:
-      run:
-        working-directory: vigilcloud-database
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: vigilcloud-database
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv sync --locked && mkdir ../vigilcloud-api
-      - name: Compare
-        run: |
-          cpu="$(lscpu | sed -n 's/^Model name: *//p'), avx512: $(grep -c -m1 avx512f /proc/cpuinfo || true)"
-          lib=$(find .venv -name 'vector.so' | head -1)
-          zmm=$(objdump -d "$lib" | grep -c zmm || true)
-          try() { uv run python scripts/local_db.py setup > out.txt 2>&1 && echo passed || echo "FAILED: $(grep -m1 'terminated by' .local/postgres.log)"; uv run python scripts/local_db.py stop > /dev/null 2>&1 || true; rm -rf .local .env ../vigilcloud-api/.env*; }
-          old=$(try)
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null 2>&1
-          sudo apt-get install -y -q postgresql-17 postgresql-17-pgvector > /dev/null 2>&1
-          export PG_BIN=/usr/lib/postgresql/17/bin
-          new=$(try)
-          echo "::notice::$cpu | bundled (avx512 instructions: $zmm): $old | packages: $new"
